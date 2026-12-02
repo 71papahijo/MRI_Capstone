@@ -11,8 +11,8 @@ import multiExp as mEx
 #169.254.44.172
 #   169.254.44.172 
 def multi_experiment():
-    trig_delay = 10
-    trig_length = 20000
+    trig_delay = 0
+    trig_length = 2
     exp = mEx.MultiExperiment(boards={0: dict(ip="169.254.44.172", port = 11111, lo_freq=5, rx_t=3.125, set_cic_shift=True),
                                       1: dict(ip="169.254.93.61", port = 11111, lo_freq=5, rx_t=3.125, set_cic_shift=True)})
 
@@ -21,15 +21,42 @@ def multi_experiment():
     #                         defaults=dict(lo_freq=5, rx_t=3.125))
 
     event_dict = {
+        # 0: {
+        #     "tx0": (np.array([400,500,600,700,800,900]), np.array([1,0,1,0, 1,0]),),
+        #     # "tx1": (np.array([400,500,600, 700,800]), np.array([.25,.5,.75,1, 0])),
+        #     # "rx0_en": (np.array([400, 800]), np.array([1, 0])),  # adc 0
+        #     "rx1_en": (np.array([400,500,600,700,800,900]), np.array([1,0,1,0, 1,0]),),
+        # },
+        # 1: {
+        #     "tx0": (np.array([400,500,600,700,800,900]), np.array([1,0,1,0, 1,0]),),
+        #     "rx1_en": (np.array([400,500,600,700,800,900]), np.array([1,0,1,0, 1,0]),), 
+        # }
         0: {
-            "tx0": (np.array([400,500,600,700,900]), np.array([.25,.50,.75,1, 0]),),
-            # "tx1": (np.array([400,500,600, 700,800]), np.array([.25,.5,.75,1, 0])),
-            # "rx0_en": (np.array([400, 800]), np.array([1, 0])),  # adc 0
-            "rx1_en": (np.array([400, 600]), np.array([1, 0])), 
+            "tx0": (
+            np.array([
+    400, 450, 
+    460, 480, 
+    500, 520, 540, 560, 580,
+    600, 620, 640, 660, 680,
+    700,720, 740, 760, 780,
+    800, 820, 840,
+    850, 900
+]),
+np.array([
+    0, 1, 
+    0, 1, 
+    0, 1, 0, 1, 1,
+    0, 1, 0, 1, 1,
+    0, 1, 0, 1, 1,
+    0, 1, 0, 0, 
+    1
+])
+),
+            "rx0_en": (np.array([400,900]), np.array([1,0]),),
         },
         1: {
-            "rx0_en": (np.array([600, 800]), np.array([1, 0])),
-            "rx1_en": (np.array([800, 1000]), np.array([1, 0])), 
+            # "tx0": (np.array([400,500,600,700,800,900]), np.array([1,0,1,0, 1,0]),),
+            "rx0_en": (np.array([400,900]), np.array([1,0]),), 
         }
     }
 
@@ -42,9 +69,9 @@ def multi_experiment():
     # plt.plot(np.abs(rxd[0]["rx1"]))   # board 0, adc 1
     plt.figure()
     # plt.plot(np.abs(rxd[0]["rx0"]), label="rx0")   # board 0, adc 0
-    plt.plot(np.abs(rxd[0]["rx1"]), label="rx1_b0")   # board 0, adc 1
-    plt.plot(np.abs(rxd[1]["rx1"]), label="rx1_b1")   # board 1, adc 1
-    plt.plot(np.abs(rxd[1]["rx0"]), label="rx0_b1")   # board 1, adc 0
+    plt.plot(np.abs(rxd[0]["rx0"]), label="rx1_b0")   # board 0, adc 1
+    plt.plot(np.abs(rxd[1]["rx0"]), label="rx1_b1")   # board 1, adc 1
+    # plt.plot(np.abs(rxd[1]["rx0"]), label="rx0_b1")   # board 1, adc 0
     plt.legend()
     plt.savefig("rx_multi_raw.png", dpi=120)
     print("Received data:")
@@ -60,9 +87,9 @@ def multi_experiment():
 
     # RX channels and their corresponding enable signals
     rx_channels = [
-        (0, "rx1", "rx1_en"),
+        (0, "rx0", "rx0_en"),
         (1, "rx0", "rx0_en"),
-        (1, "rx1", "rx1_en"),
+        # (1, "rx1", "rx1_en"),
     ]
 
     # Plot RX data during its actual enabled window
@@ -138,6 +165,56 @@ def multi_experiment():
     fig.savefig("rx_multi_aligned.png", dpi=120)
     plt.show()
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+    import json
+
+    # Save ALL raw RX data from both boards
+    save_dict = {}
+
+    for board in range(len(rxd)):
+        for channel, data in rxd[board].items():
+            key = f"board{board}_{channel}"
+            save_dict[key] = np.asarray(data)
+
+    # Save acquisition metadata
+    save_dict["rx_t_us"] = np.array(3.125)
+    save_dict["trig_delay"] = np.array(trig_delay)
+    save_dict["trig_length"] = np.array(trig_length)
+
+    # Save event schedule
+    save_dict["event_dict_json"] = np.array(
+        json.dumps({
+            str(board): {
+                signal: {
+                    "times": times.tolist(),
+                    "values": values.tolist()
+                }
+                for signal, (times, values) in events.items()
+            }
+            for board, events in event_dict.items()
+        })
+    )
+
+    np.savez_compressed("rx_raw_data.npz", **save_dict)
+
+    print("\nSaved raw data:")
+    for key, value in save_dict.items():
+        if isinstance(value, np.ndarray):
+            print(f"{key}: shape={value.shape}, dtype={value.dtype}")
+
+    print("Saved to rx_raw_data.npz")
 
 if __name__ == "__main__":
     multi_experiment()
